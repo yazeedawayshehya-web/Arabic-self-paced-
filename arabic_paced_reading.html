@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مهمة القراءة المتدرجة</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#fafaf9;--surface:#ffffff;--border:#e5e3dc;
+  --text:#1a1a18;--muted:#6b6960;--accent:#2d5fa6;
+  --radius:12px;
+}
+body{
+  font-family:'Amiri',Georgia,serif;
+  background:var(--bg);color:var(--text);
+  min-height:100vh;display:flex;align-items:center;
+  justify-content:center;padding:2rem;direction:rtl;
+}
+@import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap');
+
+.screen{display:none;max-width:760px;width:100%;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--radius);padding:3rem;text-align:center;}
+.screen.active{display:block;}
+
+h1{font-size:2rem;font-weight:700;margin-bottom:1rem;}
+h2{font-size:1.5rem;font-weight:700;margin-bottom:1rem;}
+p{font-size:1.15rem;line-height:1.9;color:var(--muted);margin-bottom:1rem;}
+
+.key{display:inline-flex;align-items:center;justify-content:center;
+  width:44px;height:44px;border:2px solid var(--border);border-radius:8px;
+  font-size:1.1rem;font-weight:700;font-family:monospace;
+  background:var(--bg);color:var(--text);}
+
+button{margin-top:1.5rem;padding:.9rem 2.5rem;font-size:1.15rem;
+  font-family:'Amiri',serif;background:var(--accent);color:#fff;
+  border:none;border-radius:8px;cursor:pointer;transition:opacity .15s;}
+button:hover{opacity:.85;}
+.dl-btn{background:#2d7a3a;}
+
+/* reading area */
+#reading-area{
+  width:100%;min-height:200px;background:var(--bg);
+  border:1px solid var(--border);border-radius:var(--radius);
+  padding:2rem;font-size:1.6rem;line-height:2.2;
+  text-align:right;position:relative;
+  display:flex;align-items:center;justify-content:center;
+}
+
+#progress-label{font-size:.95rem;color:var(--muted);margin-bottom:.75rem;}
+#sentence-counter{font-size:.9rem;color:var(--muted);margin-top:.75rem;}
+
+#prompt-msg{font-size:1rem;color:var(--muted);margin-top:1rem;min-height:1.5rem;}
+
+/* results table */
+.res-table{width:100%;border-collapse:collapse;font-size:.95rem;margin:1rem 0;text-align:right;}
+.res-table th,.res-table td{padding:.45rem .7rem;border-bottom:1px solid var(--border);}
+.res-table th{color:var(--muted);font-weight:400;font-size:.85rem;}
+.res-table td.rt{font-family:monospace;font-size:.9rem;}
+
+.dot-row{font-size:1.4rem;color:var(--muted);margin-top:.5rem;min-height:1.8rem;}
+</style>
+</head>
+<body>
+
+<!-- SCREEN 1: Welcome -->
+<div id="s-welcome" class="screen active">
+  <h1>مهمة القراءة المتدرجة</h1>
+  <p>ستُعرض عليك جمل عربية كلمةً كلمةً.</p>
+  <p>اضغط المفتاح <span class="key">N</span> لعرض الكلمة التالية في كل مرة.</p>
+  <p>اقرأ كل كلمة بعناية قبل المتابعة. ستُسجَّل مدة توقفك عند كل كلمة.</p>
+  <button onclick="showScreen('s-demo')">التالي</button>
+</div>
+
+<!-- SCREEN 2: Demographics -->
+<div id="s-demo" class="screen">
+  <h2>معلومات عامة</h2>
+  <div style="text-align:right;margin-bottom:1rem;">
+    <label style="display:block;font-size:1.05rem;margin-bottom:.4rem;">العمر</label>
+    <input type="number" id="d-age" min="18" max="99" placeholder="مثال: 25"
+      style="width:100%;padding:.55rem .85rem;font-family:'Amiri',serif;font-size:1rem;
+      border:1px solid var(--border);border-radius:8px;background:var(--bg);
+      color:var(--text);direction:rtl;">
+  </div>
+  <div style="text-align:right;margin-bottom:1rem;">
+    <label style="display:block;font-size:1.05rem;margin-bottom:.4rem;">الجنس</label>
+    <select id="d-gender" style="width:100%;padding:.55rem .85rem;font-family:'Amiri',serif;
+      font-size:1rem;border:1px solid var(--border);border-radius:8px;
+      background:var(--bg);color:var(--text);direction:rtl;">
+      <option value="">— اختر —</option>
+      <option>ذكر</option><option>أنثى</option><option>أفضل عدم الإفصاح</option>
+    </select>
+  </div>
+  <div style="text-align:right;margin-bottom:1rem;">
+    <label style="display:block;font-size:1.05rem;margin-bottom:.4rem;">هل العربية لغتك الأم؟</label>
+    <select id="d-native" style="width:100%;padding:.55rem .85rem;font-family:'Amiri',serif;
+      font-size:1rem;border:1px solid var(--border);border-radius:8px;
+      background:var(--bg);color:var(--text);direction:rtl;">
+      <option value="">— اختر —</option>
+      <option>نعم</option><option>لا</option>
+    </select>
+  </div>
+  <button onclick="startExperiment()">ابدأ التجربة</button>
+</div>
+
+<!-- SCREEN 3: Reading task -->
+<div id="s-trial" class="screen">
+  <div id="progress-label"></div>
+  <div id="reading-area"><span id="display-text"></span></div>
+  <div id="sentence-counter"></div>
+  <div id="prompt-msg"></div>
+  <div id="dot-row" class="dot-row"></div>
+</div>
+
+<!-- SCREEN 4: Results -->
+<div id="s-results" class="screen">
+  <h2>النتائج</h2>
+  <p style="font-size:1rem;">زمن القراءة لكل كلمة (بالمللي ثانية)</p>
+  <table class="res-table" id="res-table">
+    <thead><tr><th>#</th><th>الجملة</th><th>الكلمة</th><th>الموضع</th><th>RT (ms)</th></tr></thead>
+    <tbody id="res-body"></tbody>
+  </table>
+  <button class="dl-btn" onclick="downloadCSV()">تحميل البيانات (CSV)</button>
+</div>
+
+<script>
+const SENTENCES = [
+  "أحضرَ أحمدُ الكعكَ لأمِّهِ. أبوهُ لا يُحبُّ الكعكَ.",
+  "طبختْ مريمُ العشاءَ لابنِها وابنتِها. يُحبُّونَ الفولَ الحارَّ المقليَّ بالصلصةِ.",
+  "تعتني كلارا بحيواناتِها الأليفةِ. لديها قطط وكلاب.",
+  "يُحبُّ ميكي التنزُّهَ في الغابةِ. خاصةً حينَ تُرافقُهُ ميني.",
+  "يستمتعُ دونالد وديزي بركوبِ الدراجاتِ على ضفافِ البحيرةِ الجميلةِ في مدينتِهم.",
+];
+
+const MAX_RTS = 20;
+let participantData = {};
+let allResults = [];
+let sentenceIndex = 0;
+let words = [], wordIndex = 0;
+let displayedWords = [];
+let reactionTimes = [];
+let keyStart = null;
+let awaitingStart = true;
+let phase = 'idle'; // 'start-prompt' | 'reading' | 'between' | 'done'
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startExperiment() {
+  participantData = {
+    age: document.getElementById('d-age').value,
+    gender: document.getElementById('d-gender').value,
+    native: document.getElementById('d-native').value,
+  };
+  sentenceIndex = 0;
+  allResults = [];
+  showScreen('s-trial');
+  loadSentence();
+}
+
+function loadSentence() {
+  if (sentenceIndex >= SENTENCES.length) { showResults(); return; }
+
+  words = SENTENCES[sentenceIndex].split(/\s+/);
+  wordIndex = 0;
+  displayedWords = [];
+  reactionTimes = [];
+  awaitingStart = true;
+  phase = 'start-prompt';
+
+  const prog = document.getElementById('progress-label');
+  prog.textContent = `الجملة ${sentenceIndex + 1} من ${SENTENCES.length}`;
+
+  document.getElementById('dot-row').textContent = '';
+  document.getElementById('display-text').textContent = '';
+  document.getElementById('reading-area').style.justifyContent = 'center';
+  document.getElementById('prompt-msg').textContent =
+    'اضغط N لعرض الكلمة الأولى.';
+  document.getElementById('sentence-counter').textContent = '';
+}
+
+function showNextWord() {
+  if (phase === 'start-prompt') {
+    // first keypress — show first word
+    phase = 'reading';
+    document.getElementById('prompt-msg').textContent = 'اضغط N لعرض الكلمة التالية.';
+    revealWord();
+    return;
+  }
+
+  if (phase === 'reading') {
+    // record RT for previous word
+    if (keyStart !== null) {
+      const rt = Date.now() - keyStart;
+      reactionTimes.push(rt);
+    }
+
+    wordIndex++;
+    if (wordIndex < words.length) {
+      revealWord();
+    } else {
+      // record last word RT
+      // (already pushed above for the word that was showing)
+      finishSentence();
+    }
+    return;
+  }
+}
+
+function revealWord() {
+  // Mask all previous words with ●
+  const masked = displayedWords.map(() => '●');
+  const current = words[wordIndex];
+  displayedWords.push(current);
+
+  // Build display: masked history + current word
+  const line = [...masked, current].join(' ');
+  document.getElementById('display-text').textContent = line;
+  document.getElementById('reading-area').style.justifyContent = 'flex-start';
+  document.getElementById('sentence-counter').textContent =
+    `كلمة ${wordIndex + 1} من ${words.length}`;
+
+  keyStart = Date.now();
+}
+
+async function finishSentence() {
+  phase = 'between';
+  document.getElementById('prompt-msg').textContent = 'أحسنتَ... انتظر قليلاً.';
+  document.getElementById('display-text').textContent = '';
+  document.getElementById('sentence-counter').textContent = '';
+
+  // Pad RTs to MAX_RTS
+  const paddedRTs = [...reactionTimes];
+  while (paddedRTs.length < MAX_RTS) paddedRTs.push(-1);
+
+  // Save result row
+  allResults.push({
+    sentence_index: sentenceIndex + 1,
+    sentence_text: SENTENCES[sentenceIndex],
+    word_count: words.length,
+    rts: paddedRTs,
+    words: words,
+  });
+
+  // Dot animation
+  const dotEl = document.getElementById('dot-row');
+  dotEl.textContent = '';
+  for (const d of ['.  ', '.. ', '...']) {
+    await delay(500);
+    dotEl.textContent = d;
+  }
+  dotEl.textContent = '';
+
+  sentenceIndex++;
+  phase = 'idle';
+  loadSentence();
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'n' && e.key !== 'N') return;
+  if (!document.getElementById('s-trial').classList.contains('active')) return;
+  if (phase === 'between' || phase === 'idle' || phase === 'done') return;
+  showNextWord();
+});
+
+function showResults() {
+  phase = 'done';
+  showScreen('s-results');
+  const tbody = document.getElementById('res-body');
+  tbody.innerHTML = '';
+  let rowNum = 0;
+  allResults.forEach(row => {
+    row.words.forEach((w, i) => {
+      rowNum++;
+      const rt = row.rts[i] !== undefined ? row.rts[i] : -1;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${rowNum}</td><td style="font-size:.8rem;color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${row.sentence_text}</td><td>${w}</td><td>${i+1}</td><td class="rt">${rt > 0 ? rt : '—'}</td>`;
+      tbody.appendChild(tr);
+    });
+  });
+}
+
+function downloadCSV() {
+  const header = 'participant_age,participant_gender,native_arabic,sentence_num,sentence_text,word_pos,word,rt_ms\n';
+  const rows = [];
+  allResults.forEach(row => {
+    row.words.forEach((w, i) => {
+      const rt = row.rts[i] !== undefined ? row.rts[i] : -1;
+      const safeText = '"' + row.sentence_text.replace(/"/g, '""') + '"';
+      const safeWord = '"' + w.replace(/"/g, '""') + '"';
+      rows.push([
+        participantData.age,
+        participantData.gender,
+        participantData.native,
+        row.sentence_index,
+        safeText,
+        i + 1,
+        safeWord,
+        rt,
+      ].join(','));
+    });
+  });
+  const blob = new Blob([header + rows.join('\n')], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'paced_reading_results.csv';
+  a.click();
+}
+</script>
+</body>
+</html>
